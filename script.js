@@ -16,6 +16,9 @@ class PixelArtie {
         this.isDrawing = false;
         this.showGrid = true;
         this.symmetryMode = false;
+        this.isPanning = false;
+        this.panStartX = 0;
+        this.panStartY = 0;
         
         this.history = [];
         this.historyStep = -1;
@@ -31,6 +34,11 @@ class PixelArtie {
         this.setupCanvas();
         this.setupEventListeners();
         this.setupKeyboardShortcuts();
+        
+        // Save initial state to history
+        this.history.push(JSON.parse(JSON.stringify(this.pixels)));
+        this.historyStep = 0;
+        
         this.loadAutoSave();
         this.render();
     }
@@ -90,13 +98,9 @@ class PixelArtie {
         document.getElementById('symmetryBtn').addEventListener('click', () => this.toggleSymmetry());
 
         // Dropdowns
-        document.getElementById('fileMenuBtn').addEventListener('click', (e) => {
+        document.getElementById('mainMenuBtn').addEventListener('click', (e) => {
             e.stopPropagation();
-            this.toggleDropdown('fileMenu');
-        });
-        document.getElementById('exportMenuBtn').addEventListener('click', (e) => {
-            e.stopPropagation();
-            this.toggleDropdown('exportMenu');
+            this.toggleDropdown('mainMenu');
         });
 
         // Close dropdowns when clicking outside
@@ -110,7 +114,10 @@ class PixelArtie {
         document.getElementById('newProjectBtn').addEventListener('click', () => this.newProject());
         document.getElementById('saveProjectBtn').addEventListener('click', () => this.saveProject());
         document.getElementById('loadProjectBtn').addEventListener('click', () => this.loadProject());
+        
+        // Canvas size buttons (desktop and mobile)
         document.getElementById('canvasSizeBtn').addEventListener('click', () => this.openCanvasSizeModal());
+        document.getElementById('canvasSizeBtnMobile').addEventListener('click', () => this.openCanvasSizeModal());
 
         // Export menu items
         document.getElementById('exportPNG').addEventListener('click', () => {
@@ -133,6 +140,25 @@ class PixelArtie {
             }
         });
 
+        // Mobile color controls (if present)
+        const mobilePicker = document.getElementById('mobileColorPicker');
+        const mobileInput = document.getElementById('mobileColorInput');
+        if (mobilePicker) {
+            mobilePicker.addEventListener('input', (e) => this.setColor(e.target.value));
+        }
+        if (mobileInput) {
+            mobileInput.addEventListener('change', (e) => {
+                if (/^#[0-9A-F]{6}$/i.test(e.target.value)) this.setColor(e.target.value);
+            });
+        }
+
+        // Mobile palette colors
+        document.querySelectorAll('.mobile-palette-color').forEach(colorDiv => {
+            colorDiv.addEventListener('click', () => {
+                this.setColor(colorDiv.dataset.color);
+            });
+        });
+
         // Palette colors
         document.querySelectorAll('.palette-color').forEach(colorDiv => {
             if (!colorDiv.classList.contains('add-color')) {
@@ -141,10 +167,13 @@ class PixelArtie {
                 });
                 colorDiv.addEventListener('contextmenu', (e) => {
                     e.preventDefault();
-                    if (confirm('Remove this color from palette?')) {
-                        colorDiv.remove();
-                        this.savePalette();
-                    }
+                    // Use modal confirm instead of browser confirm
+                    this.showConfirm('Remove this color from palette?').then(confirmed => {
+                        if (confirmed) {
+                            colorDiv.remove();
+                            this.savePalette();
+                        }
+                    });
                 });
             }
         });
@@ -233,6 +262,7 @@ class PixelArtie {
                 case 'e': this.selectTool('eraser'); break;
                 case 'i': this.selectTool('eyedropper'); break;
                 case 'f': this.selectTool('fill'); break;
+                case 'p': this.selectTool('pan'); break;
                 case 'g': this.toggleGrid(); break;
                 case '+': case '=': this.zoomIn(); break;
                 case '-': case '_': this.zoomOut(); break;
@@ -268,15 +298,53 @@ class PixelArtie {
     }
 
     startDrawing(e) {
+        // Handle pan start separately
+        if (this.currentTool === 'pan') {
+            this.isPanning = true;
+            this.panStartX = e.clientX;
+            this.panStartY = e.clientY;
+            this.canvas.style.cursor = 'grabbing';
+            return;
+        }
+
+        // For fill tool, perform the fill immediately (single action)
+        if (this.currentTool === 'fill') {
+            const pos = this.getMousePos(e);
+            if (pos.x >= 0 && pos.x < this.gridWidth && pos.y >= 0 && pos.y < this.gridHeight) {
+                this.saveState();
+                this.floodFill(pos.x, pos.y, this.currentColor);
+                this.render();
+            }
+            return;
+        }
+
         this.isDrawing = true;
         this.draw(e);
     }
 
     draw(e) {
+        // Pan behavior: scroll the canvas wrapper
+        if (this.currentTool === 'pan' && this.isPanning) {
+            const deltaX = e.clientX - this.panStartX;
+            const deltaY = e.clientY - this.panStartY;
+            
+            // Find the scrollable container (.canvas-area)
+            const canvasArea = document.querySelector('.canvas-area');
+            if (canvasArea) {
+                canvasArea.scrollLeft -= deltaX;
+                canvasArea.scrollTop -= deltaY;
+            }
+            
+            this.panStartX = e.clientX;
+            this.panStartY = e.clientY;
+            return;
+        }
+
         if (!this.isDrawing && this.currentTool !== 'eyedropper') return;
-        
+
         const pos = this.getMousePos(e);
-        
+        if (!pos) return;
+
         if (pos.x < 0 || pos.x >= this.gridWidth || pos.y < 0 || pos.y >= this.gridHeight) {
             return;
         }
@@ -291,16 +359,14 @@ class PixelArtie {
         }
 
         if (this.isDrawing) {
-            this.saveState();
-            
             if (this.currentTool === 'brush') {
                 this.setPixel(pos.x, pos.y, this.currentColor);
+                this.saveState(); // Save after each pixel change
             } else if (this.currentTool === 'eraser') {
                 this.setPixel(pos.x, pos.y, 'transparent');
-            } else if (this.currentTool === 'fill') {
-                this.floodFill(pos.x, pos.y, this.currentColor);
+                this.saveState(); // Save after each pixel change
             }
-            
+
             this.render();
         }
     }
@@ -342,26 +408,42 @@ class PixelArtie {
 
     stopDrawing() {
         this.isDrawing = false;
+        if (this.isPanning) {
+            this.isPanning = false;
+            if (this.currentTool === 'pan') this.canvas.style.cursor = 'grab';
+        }
     }
 
     selectTool(tool) {
         this.currentTool = tool;
-        
+
         document.querySelectorAll('.tool-btn').forEach(btn => {
             btn.classList.remove('active');
         });
-        
+
         const activeBtn = document.querySelector(`[data-tool="${tool}"]`);
         if (activeBtn) {
             activeBtn.classList.add('active');
+        }
+
+        // Update cursor for pan tool
+        if (tool === 'pan') {
+            this.canvas.style.cursor = 'grab';
+        } else {
+            this.canvas.style.cursor = 'crosshair';
         }
     }
 
     setColor(color) {
         this.currentColor = color;
-        document.getElementById('colorPicker').value = color;
-        document.getElementById('colorInput').value = color;
-        document.getElementById('currentColorPreview').style.backgroundColor = color;
+        const picker = document.getElementById('colorPicker');
+        const input = document.getElementById('colorInput');
+        if (picker) picker.value = color;
+        if (input) input.value = color;
+        const mobilePicker = document.getElementById('mobileColorPicker');
+        const mobileInput = document.getElementById('mobileColorInput');
+        if (mobilePicker) mobilePicker.value = color;
+        if (mobileInput) mobileInput.value = color;
     }
 
     addColorToPalette(color) {
@@ -380,10 +462,12 @@ class PixelArtie {
         
         colorDiv.addEventListener('contextmenu', (e) => {
             e.preventDefault();
-            if (confirm('Remove this color from palette?')) {
-                colorDiv.remove();
-                this.savePalette();
-            }
+            this.showConfirm('Remove this color from palette?').then(confirmed => {
+                if (confirmed) {
+                    colorDiv.remove();
+                    this.savePalette();
+                }
+            });
         });
         
         palette.insertBefore(colorDiv, addBtn);
@@ -437,11 +521,13 @@ class PixelArtie {
     }
 
     clearCanvas() {
-        if (confirm('Clear the entire canvas?')) {
-            this.saveState();
-            this.initializePixels();
-            this.render();
-        }
+        this.showConfirm('Clear the entire canvas?').then(confirmed => {
+            if (confirmed) {
+                this.saveState();
+                this.initializePixels();
+                this.render();
+            }
+        });
     }
 
     toggleGrid() {
@@ -478,7 +564,8 @@ class PixelArtie {
     }
 
     setCanvasSize(width, height) {
-        if (confirm(`Change canvas size to ${width}×${height}? Current work will be lost.`)) {
+        this.showConfirm(`Change canvas size to ${width}×${height}? Current work will be lost.`).then(confirmed => {
+            if (!confirmed) return;
             this.saveState();
             this.gridWidth = width;
             this.gridHeight = height;
@@ -496,7 +583,7 @@ class PixelArtie {
             this.initializePixels();
             this.setupCanvas();
             this.render();
-        }
+        });
     }
 
     updateSizeButtons(activeBtn) {
@@ -509,14 +596,27 @@ class PixelArtie {
     }
 
     saveState() {
+        // Keep only history up to the current step
         this.history = this.history.slice(0, this.historyStep + 1);
-        this.history.push(JSON.parse(JSON.stringify(this.pixels)));
-        
-        if (this.history.length > this.maxHistory) {
-            this.history.shift();
-        } else {
-            this.historyStep++;
+        const snapshot = JSON.parse(JSON.stringify(this.pixels));
+
+        // Avoid pushing duplicate consecutive states
+        const last = this.history.length ? this.history[this.history.length - 1] : null;
+        if (last && JSON.stringify(last) === JSON.stringify(snapshot)) {
+            // No change, don't push
+            return;
         }
+
+        this.history.push(snapshot);
+
+        // Enforce max history size
+        if (this.history.length > this.maxHistory) {
+            // drop the oldest and keep historyStep pointing to latest
+            this.history.shift();
+        }
+
+        // Ensure historyStep points to the last entry
+        this.historyStep = this.history.length - 1;
     }
 
     undo() {
@@ -693,10 +793,12 @@ class PixelArtie {
     }
 
     newProject() {
-        if (confirm('Start a new project? Current work will be lost unless saved.')) {
-            this.initializePixels();
-            this.render();
-        }
+        this.showConfirm('Start a new project? Current work will be lost unless saved.').then(confirmed => {
+            if (confirmed) {
+                this.initializePixels();
+                this.render();
+            }
+        });
     }
 
     autoSave() {
@@ -713,14 +815,52 @@ class PixelArtie {
         const saved = localStorage.getItem('pixelartie-autosave');
         if (saved) {
             const state = JSON.parse(saved);
-            if (confirm('Found auto-saved work. Load it?')) {
-                this.pixels = state.pixels;
-                this.gridWidth = state.gridWidth;
-                this.gridHeight = state.gridHeight;
-                this.setupCanvas();
-                this.render();
-            }
+            this.showConfirm('Found auto-saved work. Load it?').then(confirmed => {
+                if (confirmed) {
+                    this.pixels = state.pixels;
+                    this.gridWidth = state.gridWidth;
+                    this.gridHeight = state.gridHeight;
+                    this.setupCanvas();
+                    this.render();
+                }
+            });
         }
+    }
+
+    // Generic confirm modal that returns a Promise<boolean>
+    showConfirm(message, title = 'Confirm') {
+        return new Promise((resolve) => {
+            const modal = document.getElementById('confirmModal');
+            const msgEl = document.getElementById('confirmMessage');
+            const titleEl = document.getElementById('confirmTitle');
+            const okBtn = document.getElementById('confirmOk');
+            const cancelBtn = document.getElementById('confirmCancel');
+            const closeBtn = document.getElementById('confirmClose');
+
+            if (!modal || !msgEl || !okBtn || !cancelBtn) {
+                // Fallback to browser confirm if modal not present
+                resolve(confirm(message));
+                return;
+            }
+
+            msgEl.textContent = message;
+            titleEl.textContent = title;
+            modal.classList.add('active');
+
+            const cleanup = () => {
+                modal.classList.remove('active');
+                okBtn.removeEventListener('click', onOk);
+                cancelBtn.removeEventListener('click', onCancel);
+                closeBtn && closeBtn.removeEventListener('click', onCancel);
+            };
+
+            const onOk = () => { cleanup(); resolve(true); };
+            const onCancel = () => { cleanup(); resolve(false); };
+
+            okBtn.addEventListener('click', onOk);
+            cancelBtn.addEventListener('click', onCancel);
+            if (closeBtn) closeBtn.addEventListener('click', onCancel);
+        });
     }
 
     closeModal(modalId) {

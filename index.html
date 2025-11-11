@@ -3,7 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PixelArtie — Create Pixel Art Anywhere</title>
+    
+    <!-- SEO Meta Tags -->
+    <title>PixelArtie - Free Online Pixel Art Editor | Create Pixel Art Anywhere</title>
+    <meta name="description" content="PixelArtie is a free online pixel art editor that lets you create stunning pixel art. Professional tools, export to PNG/JPG/SVG, works on desktop and mobile.">
+    <meta name="keywords" content="pixel art, pixel art editor, online pixel art, pixel art maker, sprite editor, pixel art tool, free pixel art, 8-bit art, retro art, pixel drawing">
+    <meta name="author" content="PixelArtie">
+    <meta name="robots" content="index, follow">
+    
+    <!-- Open Graph Meta Tags -->
+    <meta property="og:title" content="PixelArtie - Free Online Pixel Art Editor">
+    <meta property="og:description" content="Create stunning pixel art. Professional tools, easy export, works everywhere.">
+    <meta property="og:type" content="website">
+    
+    
+    <!-- Theme Color -->
+    <meta name="theme-color" content="#2563eb">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/x-icon" href="img/icon.ico">
+    <link rel="icon" type="image/png" href="img/icon.png">
+    
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -15,6 +35,7 @@
         <!-- Top Navigation -->
         <nav class="top-nav">
             <div class="nav-left">
+                <img src="img/icon.png" alt="PixelArtie Icon" class="logo-icon">
                 <h1 class="logo">PixelArtie</h1>
                 <span class="tagline">Create Pixel Art Anywhere</span>
             </div>
@@ -33,6 +54,9 @@
                     </button>
                     <button class="tool-btn" data-tool="fill" title="Fill (F)">
                         <i class="fas fa-fill-drip"></i>
+                    </button>
+                    <button class="tool-btn" data-tool="pan" title="Pan (P)">
+                        <i class="fas fa-hand-paper"></i>
                     </button>
                 </div>
 
@@ -71,15 +95,41 @@
             </div>
 
             <div class="nav-right">
-                <!-- File Menu -->
+                <!-- Canvas Size Button (desktop) -->
+                <button class="nav-btn desktop-only" id="canvasSizeBtn" title="Canvas Size">
+                    <i class="fas fa-expand"></i>
+                    <span>Canvas Size</span>
+                </button>
+
+                <!-- Mobile color picker (visible on small screens) -->
+                <div class="mobile-color-picker" id="mobileColorControls">
+                    <input type="color" id="mobileColorPicker" value="#2563eb">
+                    <input type="text" id="mobileColorInput" value="#2563eb" maxlength="7">
+                </div>
+
+                <!-- Mobile color palette (visible on small screens) -->
+                <div class="mobile-palette" id="mobilePalette">
+                    <div class="mobile-palette-color" data-color="#2563eb" style="background-color: #2563eb;"></div>
+                    <div class="mobile-palette-color" data-color="#dc2626" style="background-color: #dc2626;"></div>
+                    <div class="mobile-palette-color" data-color="#16a34a" style="background-color: #16a34a;"></div>
+                    <div class="mobile-palette-color" data-color="#fbbf24" style="background-color: #fbbf24;"></div>
+                    <div class="mobile-palette-color" data-color="#000000" style="background-color: #000000;"></div>
+                    <div class="mobile-palette-color" data-color="#ffffff" style="background-color: #ffffff;"></div>
+                </div>
+
+                <!-- Main Menu (Burger) - Consolidates File & Export -->
                 <div class="dropdown">
-                    <button class="nav-btn dropdown-toggle" id="fileMenuBtn">
+                    <button class="nav-btn dropdown-toggle" id="mainMenuBtn">
                         <i class="fas fa-bars"></i>
-                        <span>File</span>
+                        <span class="desktop-only">Menu</span>
                     </button>
-                    <div class="dropdown-menu" id="fileMenu">
+                    <div class="dropdown-menu" id="mainMenu">
+                        <button class="dropdown-item mobile-only" id="canvasSizeBtnMobile">
+                            <i class="fas fa-expand"></i> Canvas Size
+                        </button>
+                        <div class="dropdown-divider mobile-only"></div>
                         <button class="dropdown-item" id="newProjectBtn">
-                            <i class="fas fa-file"></i> New
+                            <i class="fas fa-file"></i> New Project
                         </button>
                         <button class="dropdown-item" id="saveProjectBtn">
                             <i class="fas fa-save"></i> Save (.pix)
@@ -88,19 +138,6 @@
                             <i class="fas fa-folder-open"></i> Load (.pix)
                         </button>
                         <div class="dropdown-divider"></div>
-                        <button class="dropdown-item" id="canvasSizeBtn">
-                            <i class="fas fa-expand"></i> Canvas Size
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Export Menu -->
-                <div class="dropdown">
-                    <button class="nav-btn dropdown-toggle" id="exportMenuBtn">
-                        <i class="fas fa-download"></i>
-                        <span>Export</span>
-                    </button>
-                    <div class="dropdown-menu" id="exportMenu">
                         <button class="dropdown-item" id="exportPNG">
                             <i class="fas fa-file-image"></i> Export PNG
                         </button>
@@ -122,9 +159,8 @@
                 <div class="sidebar-section">
                     <h3 class="section-title">Current Color</h3>
                     <div class="current-color-display">
-                        <div class="color-preview" id="currentColorPreview"></div>
-                        <input type="color" id="colorPicker" value="#2563eb">
-                        <input type="text" id="colorInput" value="#2563eb" maxlength="7">
+                <input type="color" id="colorPicker" value="#2563eb">
+                <input type="text" id="colorInput" value="#2563eb" maxlength="7">
                     </div>
                 </div>
 
@@ -171,11 +207,6 @@
                 </div>
             </div>
         </main>
-
-        <!-- Footer -->
-        <footer class="footer">
-            <p>Made with <i class="fas fa-heart"></i> for pixel artists everywhere</p>
-        </footer>
     </div>
 
     <!-- Canvas Size Modal -->
@@ -245,6 +276,23 @@
 
     <!-- Hidden file input for loading .pix files -->
     <input type="file" id="pixFileInput" accept=".pix" style="display: none;">
+
+    <!-- Generic Confirm Modal -->
+    <div class="modal" id="confirmModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="confirmTitle">Confirm</h2>
+                <button class="close-modal" id="confirmClose">×</button>
+            </div>
+            <div class="modal-body">
+                <p id="confirmMessage">Are you sure?</p>
+                <div style="display:flex;gap:1rem;margin-top:1rem;">
+                    <button class="modal-btn" id="confirmOk">Yes</button>
+                    <button class="modal-btn" id="confirmCancel">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script src="script.js"></script>
 </body>
