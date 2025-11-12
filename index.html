@@ -55,6 +55,9 @@
                     <button class="tool-btn" data-tool="fill" title="Fill (F)">
                         <i class="fas fa-fill-drip"></i>
                     </button>
+                    <button class="tool-btn" data-tool="move" title="Move/Select (M)">
+                        <i class="fas fa-arrows-alt"></i>
+                    </button>
                     <button class="tool-btn" data-tool="pan" title="Pan (P)">
                         <i class="fas fa-hand-paper"></i>
                     </button>
@@ -88,19 +91,26 @@
                     <button class="nav-btn" id="zoomOutBtn" title="Zoom Out (-)">
                         <i class="fas fa-search-minus"></i>
                     </button>
-                    <button class="nav-btn" id="symmetryBtn" title="Symmetry Mode">
-                        <i class="fas fa-clone"></i>
-                    </button>
+                    <div class="dropdown symmetry-dropdown">
+                        <button class="nav-btn dropdown-toggle" id="symmetryBtn" title="Symmetry Mode">
+                            <i class="fas fa-clone"></i>
+                        </button>
+                        <div class="dropdown-menu" id="symmetryMenu">
+                            <button class="dropdown-item" id="symmetryOff">
+                                <i class="fas fa-times"></i> No Symmetry
+                            </button>
+                            <button class="dropdown-item" id="symmetryX">
+                                <i class="fas fa-arrows-alt-h"></i> X-Axis (Horizontal)
+                            </button>
+                            <button class="dropdown-item" id="symmetryY">
+                                <i class="fas fa-arrows-alt-v"></i> Y-Axis (Vertical)
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
 
             <div class="nav-right">
-                <!-- Canvas Size Button (desktop) -->
-                <button class="nav-btn desktop-only" id="canvasSizeBtn" title="Canvas Size">
-                    <i class="fas fa-expand"></i>
-                    <span>Canvas Size</span>
-                </button>
-
                 <!-- Mobile color picker (visible on small screens) -->
                 <div class="mobile-color-picker" id="mobileColorControls">
                     <input type="color" id="mobileColorPicker" value="#2563eb">
@@ -124,10 +134,13 @@
                         <span class="desktop-only">Menu</span>
                     </button>
                     <div class="dropdown-menu" id="mainMenu">
-                        <button class="dropdown-item mobile-only" id="canvasSizeBtnMobile">
-                            <i class="fas fa-expand"></i> Canvas Size
+                        <button class="dropdown-item" id="resizeCanvasBtn">
+                            <i class="fas fa-crop-alt"></i> Resize Canvas
                         </button>
-                        <div class="dropdown-divider mobile-only"></div>
+                        <button class="dropdown-item mobile-only" id="layersBtn">
+                            <i class="fas fa-layer-group"></i> Layers
+                        </button>
+                        <div class="dropdown-divider"></div>
                         <button class="dropdown-item" id="newProjectBtn">
                             <i class="fas fa-file"></i> New Project
                         </button>
@@ -138,14 +151,8 @@
                             <i class="fas fa-folder-open"></i> Load (.pix)
                         </button>
                         <div class="dropdown-divider"></div>
-                        <button class="dropdown-item" id="exportPNG">
-                            <i class="fas fa-file-image"></i> Export PNG
-                        </button>
-                        <button class="dropdown-item" id="exportJPG">
-                            <i class="fas fa-file-image"></i> Export JPG
-                        </button>
-                        <button class="dropdown-item" id="exportSVG">
-                            <i class="fas fa-file-code"></i> Export SVG
+                        <button class="dropdown-item" id="exportBtn">
+                            <i class="fas fa-download"></i> Export Image
                         </button>
                     </div>
                 </div>
@@ -198,6 +205,30 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="sidebar-section">
+                    <h3 class="section-title">Grid Settings</h3>
+                    <div class="grid-settings">
+                        <label class="setting-label">Grid Color:</label>
+                        <div class="grid-color-picker">
+                            <input type="color" id="gridColorPicker" value="#e0e0e0">
+                            <input type="text" id="gridColorInput" value="#e0e0e0" maxlength="7">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Layers Panel -->
+                <div class="sidebar-section">
+                    <div class="section-title-row">
+                        <h3 class="section-title">Layers</h3>
+                        <button class="icon-btn" id="addLayerBtn" title="Add Layer">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div class="layers-list" id="layersList">
+                        <!-- Layers will be dynamically added here -->
+                    </div>
+                </div>
             </aside>
 
             <!-- Canvas Area -->
@@ -229,9 +260,13 @@
                     <button class="size-btn" data-size="1024">1024×1024</button>
                 </div>
                 <div class="custom-size">
-                    <input type="number" id="customWidth" placeholder="Width" min="4" max="4096" value="32">
-                    <input type="number" id="customHeight" placeholder="Height" min="4" max="4096" value="32">
+                    <input type="number" id="customWidth" placeholder="Width" min="1" value="32">
+                    <input type="number" id="customHeight" placeholder="Height" min="1" value="32">
                     <button class="modal-btn" id="setCustomSize">Apply Custom Size</button>
+                </div>
+                <div class="size-warning" id="sizeWarning" style="display: none;">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <p>Large canvas sizes may use significant memory. Consider using smaller dimensions for better performance.</p>
                 </div>
             </div>
         </div>
@@ -241,34 +276,41 @@
     <div class="modal" id="exportModal">
         <div class="modal-content">
             <div class="modal-header">
-                <h2>Export Options</h2>
+                <h2>Export Image</h2>
                 <button class="close-modal" id="closeExportModal">×</button>
             </div>
             <div class="modal-body">
                 <div class="export-options">
+                    <div class="export-format">
+                        <label>Format:</label>
+                        <div class="format-buttons">
+                            <button class="format-btn active" data-format="png">PNG</button>
+                            <button class="format-btn" data-format="jpg">JPG</button>
+                            <button class="format-btn" data-format="svg">SVG</button>
+                        </div>
+                    </div>
+                    
+                    <div class="export-scale">
+                        <label>Scale:</label>
+                        <div class="scale-buttons">
+                            <button class="scale-btn active" data-scale="1">1×</button>
+                            <button class="scale-btn" data-scale="5">5×</button>
+                            <button class="scale-btn" data-scale="10">10×</button>
+                            <button class="scale-btn" data-scale="100">100×</button>
+                            <input type="number" id="customScale" placeholder="Custom" min="1" max="1000" style="width: 80px;">
+                        </div>
+                    </div>
+                    
                     <label class="checkbox-label">
                         <input type="checkbox" id="exportWithGrid">
                         <span>Include Grid</span>
                     </label>
                     <label class="checkbox-label">
                         <input type="checkbox" id="exportTransparent" checked>
-                        <span>Transparent Background</span>
+                        <span>Transparent Background (PNG only)</span>
                     </label>
                     
-                    <div class="scale-input-group">
-                        <label>Export Scale:</label>
-                        <div class="scale-controls">
-                            <input type="number" id="exportScale" min="1" max="100" value="1">
-                            <span>×</span>
-                        </div>
-                        <div class="preset-scales">
-                            <button class="scale-preset" data-scale="1">×1</button>
-                            <button class="scale-preset" data-scale="2">×2</button>
-                            <button class="scale-preset" data-scale="4">×4</button>
-                            <button class="scale-preset" data-scale="8">×8</button>
-                            <button class="scale-preset" data-scale="10">×10</button>
-                        </div>
-                    </div>
+                    <button class="modal-btn" id="exportDownloadBtn">Download</button>
                 </div>
             </div>
         </div>
@@ -289,6 +331,70 @@
                 <div style="display:flex;gap:1rem;margin-top:1rem;">
                     <button class="modal-btn" id="confirmOk">Yes</button>
                     <button class="modal-btn" id="confirmCancel">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Resize Canvas Modal -->
+    <div class="modal" id="resizeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Resize Canvas</h2>
+                <button class="close-modal" id="closeResizeModal">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="resize-options">
+                    <div class="resize-mode">
+                        <label class="radio-label">
+                            <input type="radio" name="resizeMode" value="expand" checked>
+                            <span>Resize (Expand/Crop from top-left)</span>
+                        </label>
+                        <label class="radio-label">
+                            <input type="radio" name="resizeMode" value="scale">
+                            <span>Scale (Up/Down)</span>
+                        </label>
+                    </div>
+                    
+                    <div id="expandInputs">
+                        <div class="resize-inputs">
+                            <input type="number" id="resizeWidth" placeholder="Width" min="1" value="32">
+                            <input type="number" id="resizeHeight" placeholder="Height" min="1" value="32">
+                        </div>
+                    </div>
+                    
+                    <div id="scaleInputs" style="display: none;">
+                        <label>Scale Factor:</label>
+                        <div class="scale-buttons">
+                            <button class="scale-factor-btn" data-factor="0.5">0.5×</button>
+                            <button class="scale-factor-btn active" data-factor="2">2×</button>
+                            <button class="scale-factor-btn" data-factor="3">3×</button>
+                            <button class="scale-factor-btn" data-factor="4">4×</button>
+                            <input type="number" id="customScaleFactor" placeholder="Custom" min="0.1" max="100" step="0.1" style="width: 80px;">
+                        </div>
+                    </div>
+                    
+                    <button class="modal-btn" id="applyResize">Apply</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Layers Modal -->
+    <div class="modal" id="mobileLayersModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Layers</h2>
+                <button class="close-modal" id="closeMobileLayersModal">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="section-title-row">
+                    <button class="icon-btn" id="addLayerBtnMobile" title="Add Layer">
+                        <i class="fas fa-plus"></i>
+                    </button>
+                </div>
+                <div class="layers-list" id="layersListMobile">
+                    <!-- Layers will be dynamically added here -->
                 </div>
             </div>
         </div>
